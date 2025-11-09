@@ -19,14 +19,17 @@ import { toast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 
 export function ProviderSettings() {
-  const { connections, activeConnection, addConnection, removeConnection, setActiveConnection, testConnection, loading } = useProvider();
+  const { connections, activeConnection, addConnection, removeConnection, setActiveConnection, testConnection, loading, updatePublicKey } = useProvider();
 
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showEditPublicKeyDialog, setShowEditPublicKeyDialog] = useState(false);
+  const [editingConnectionId, setEditingConnectionId] = useState<string | null>(null);
   const [newProvider, setNewProvider] = useState<'vapi' | 'elevenlabs' | 'orochi'>('vapi');
   const [newApiKey, setNewApiKey] = useState('');
   const [newPublicKey, setNewPublicKey] = useState('');
   const [newLabel, setNewLabel] = useState('');
   const [adding, setAdding] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +118,45 @@ export function ProviderSettings() {
         description: err instanceof Error ? err.message : 'Failed to switch connection',
         variant: "destructive",
       });
+    }
+  };
+
+  const handleEditPublicKey = (connectionId: string, currentPublicKey: string) => {
+    setEditingConnectionId(connectionId);
+    setNewPublicKey(currentPublicKey || '');
+    setShowEditPublicKeyDialog(true);
+  };
+
+  const handleUpdatePublicKey = async () => {
+    if (!newPublicKey.trim()) {
+      setError('Please enter a public API key');
+      return;
+    }
+
+    if (!editingConnectionId) return;
+
+    try {
+      setUpdating(true);
+      setError(null);
+
+      // Set the editing connection as active temporarily
+      await setActiveConnection(editingConnectionId);
+
+      // Update the public key
+      await updatePublicKey(newPublicKey.trim());
+
+      toast({
+        title: "Public Key Updated",
+        description: "Successfully updated public API key",
+      });
+
+      setShowEditPublicKeyDialog(false);
+      setNewPublicKey('');
+      setEditingConnectionId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update public key');
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -241,12 +283,35 @@ export function ProviderSettings() {
                     </div>
                     {connection.publicKey && (
                       <div className="space-y-1">
-                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Public API Key
+                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+                          <span>Public API Key</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 text-xs"
+                            onClick={() => handleEditPublicKey(connection.id, connection.publicKey!)}
+                          >
+                            Edit
+                          </Button>
                         </div>
                         <div className="font-mono text-sm text-foreground bg-muted/50 px-2 py-1.5 rounded border border-border">
                           {connection.publicKey.substring(0, 8)}...{connection.publicKey.slice(-4)}
                         </div>
+                      </div>
+                    )}
+                    {!connection.publicKey && connection.provider === 'vapi' && (
+                      <div className="space-y-1">
+                        <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                          Public API Key
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEditPublicKey(connection.id, '')}
+                        >
+                          Add Public Key
+                        </Button>
+                        <p className="text-xs text-muted-foreground">Required for voice calls</p>
                       </div>
                     )}
                     {connection.orgId && (
@@ -396,6 +461,69 @@ export function ProviderSettings() {
                 </>
               ) : (
                 'Add Connection'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Public Key Dialog */}
+      <Dialog open={showEditPublicKeyDialog} onOpenChange={setShowEditPublicKeyDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update Public API Key</DialogTitle>
+            <DialogDescription>
+              Update your Vapi public API key for voice calls. Find this in your Vapi Dashboard → Settings → API Keys.
+            </DialogDescription>
+          </DialogHeader>
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Public API Key <span className="text-destructive">*</span>
+              </label>
+              <Input
+                type="password"
+                placeholder="Enter your public API key"
+                value={newPublicKey}
+                onChange={(e) => setNewPublicKey(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                This key is safe to use in the browser and is required for web-based voice calls
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowEditPublicKeyDialog(false);
+                setNewPublicKey('');
+                setEditingConnectionId(null);
+                setError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleUpdatePublicKey}
+              disabled={updating || !newPublicKey.trim()}
+            >
+              {updating ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                'Update Public Key'
               )}
             </Button>
           </DialogFooter>

@@ -101,12 +101,8 @@ export function WorkflowDirectory({ onSelectWorkflow }: WorkflowDirectoryProps) 
           {
             type: 'conversation',
             name: 'Start',
-            messages: [
-              {
-                role: 'system',
-                content: 'You are a helpful assistant.',
-              },
-            ],
+            systemPrompt: 'You are a helpful assistant.',
+            firstMessage: 'Hello! How can I help you today?',
           },
         ],
         edges: [],

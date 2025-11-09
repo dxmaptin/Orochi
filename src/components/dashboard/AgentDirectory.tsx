@@ -228,17 +228,33 @@ export function AgentDirectory({ onConfigureAgent }: AgentDirectoryProps) {
                   <TableCell className="py-4">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 hover:bg-accent"
+                          onClick={(e) => {
+                            console.log('🔘 Three-dot button clicked!', assistant.id);
+                            e.stopPropagation();
+                          }}
+                        >
                           <MoreHorizontal className="w-4 h-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onConfigureAgent(assistant.id)}>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem
+                          onClick={(e) => {
+                            console.log('✏️ Edit clicked for:', assistant.id);
+                            e.stopPropagation();
+                            onConfigureAgent(assistant.id);
+                          }}
+                        >
                           <Settings className="w-4 h-4 mr-2" />
                           Edit
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          onClick={() => {
+                          onClick={(e) => {
+                            console.log('📋 Copy ID clicked:', assistant.id);
+                            e.stopPropagation();
                             navigator.clipboard.writeText(assistant.id);
                             toast({
                               title: "Copied!",
@@ -248,7 +264,13 @@ export function AgentDirectory({ onConfigureAgent }: AgentDirectoryProps) {
                         >
                           Copy ID
                         </DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive">
+                        <DropdownMenuItem
+                          className="text-destructive"
+                          onClick={(e) => {
+                            console.log('🗑️ Delete clicked for:', assistant.id);
+                            e.stopPropagation();
+                          }}
+                        >
                           <Archive className="w-4 h-4 mr-2" />
                           Delete
                         </DropdownMenuItem>

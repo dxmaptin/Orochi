@@ -488,9 +488,18 @@ export function AgentConfiguration({ agentId, onBack }: AgentConfigurationProps)
       setPhoneNumber("");
     } catch (error) {
       console.error('❌ Failed to initiate call:', error);
+      console.error('❌ Error type:', typeof error);
+      console.error('❌ Error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        name: error instanceof Error ? error.name : 'Unknown',
+        stack: error instanceof Error ? error.stack : 'No stack',
+        raw: error
+      });
+
+      const errorMessage = error instanceof Error ? error.message : "Unknown error";
       toast({
         title: "Failed to initiate call",
-        description: error instanceof Error ? error.message : "Unknown error",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

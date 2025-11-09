@@ -92,8 +92,18 @@ export class VapiClient {
       if (error instanceof VapiError) {
         throw error;
       }
+      // Log the full error for debugging
+      console.error('🔥 Vapi request error:', error);
+      console.error('Error details:', {
+        name: error instanceof Error ? error.name : 'Unknown',
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : 'No stack trace',
+        endpoint,
+        options
+      });
+
       throw new VapiError(
-        error instanceof Error ? error.message : 'Unknown error occurred'
+        error instanceof Error ? error.message : `Unknown error occurred: ${JSON.stringify(error)}`
       );
     }
   }

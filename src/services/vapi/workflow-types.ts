@@ -6,7 +6,6 @@ export type WorkflowNodeType =
   | 'apiRequest'
   | 'extractVariables'
   | 'transfer'
-  | 'condition'
   | 'endCall'
   | 'tool'
   | 'global';
@@ -18,19 +17,46 @@ export interface WorkflowNode {
   description?: string;
 
   // For Conversation nodes
+  firstMessage?: string; // Initial message when entering the node
+  systemPrompt?: string; // System instructions for this node (preferred)
+  prompt?: string; // Deprecated: use systemPrompt instead
   messages?: Array<{
     role: 'system' | 'user' | 'assistant';
     content: string;
   }>;
+
+  // Tools available in this conversation node
+  tools?: Array<{
+    type: 'function';
+    function: {
+      name: string;
+      description?: string;
+      parameters?: Record<string, unknown>;
+    };
+    async?: boolean;
+    server?: {
+      url?: string;
+      secret?: string;
+    };
+  }>;
+
+  // Model/Voice/Transcriber (can override global settings)
   model?: {
     provider: string;
     model: string;
     temperature?: number;
     maxTokens?: number;
+    messages?: Array<{
+      role: 'system' | 'user' | 'assistant';
+      content: string;
+    }>;
   };
   voice?: {
     provider: string;
     voiceId: string;
+    stability?: number;
+    similarityBoost?: number;
+    speed?: number;
   };
   transcriber?: {
     provider: string;
@@ -184,12 +210,8 @@ export const WorkflowNodeTemplates: Record<WorkflowNodeType, Partial<WorkflowNod
     type: 'conversation',
     name: 'Conversation',
     description: 'Main building block for conversation flows',
-    messages: [
-      {
-        role: 'system',
-        content: 'You are a helpful assistant.',
-      },
-    ],
+    systemPrompt: 'You are a helpful assistant.',
+    firstMessage: 'Hello! How can I help you today?',
   },
   apiRequest: {
     type: 'apiRequest',
@@ -223,11 +245,6 @@ export const WorkflowNodeTemplates: Record<WorkflowNodeType, Partial<WorkflowNod
         mode: 'warm',
       },
     },
-  },
-  condition: {
-    type: 'condition',
-    name: 'Condition',
-    description: 'Branch based on conditions',
   },
   endCall: {
     type: 'endCall',

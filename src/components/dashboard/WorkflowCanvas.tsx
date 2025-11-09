@@ -27,8 +27,10 @@ import { TransferNode } from "./workflow-nodes/TransferNode";
 import { EndCallNode } from "./workflow-nodes/EndCallNode";
 import { ToolNode } from "./workflow-nodes/ToolNode";
 import { ExtractVariablesNode } from "./workflow-nodes/ExtractVariablesNode";
-import { ConditionNode } from "./workflow-nodes/ConditionNode";
 import { GlobalNode } from "./workflow-nodes/GlobalNode";
+import { NodeConfigPanel } from "./workflow-nodes/NodeConfigPanel";
+import { EdgeConfigDialog } from "./workflow-nodes/EdgeConfigDialog";
+import { WorkflowEdge } from "@/services/vapi/workflow-types";
 
 interface WorkflowCanvasProps {
   workflowId: string | null;
@@ -40,6 +42,10 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
   const [workflow, setWorkflow] = useState<VapiWorkflow | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [selectedNode, setSelectedNode] = useState<Node | null>(null);
+  const [showNodeConfig, setShowNodeConfig] = useState(false);
+  const [selectedEdge, setSelectedEdge] = useState<Edge | null>(null);
+  const [showEdgeConfig, setShowEdgeConfig] = useState(false);
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -53,7 +59,6 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
       endCall: EndCallNode,
       tool: ToolNode,
       extractVariables: ExtractVariablesNode,
-      condition: ConditionNode,
       global: GlobalNode,
     }),
     []
@@ -98,9 +103,15 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
         id: edge.id || `edge-${index}`,
         source: edge.source,
         target: edge.target,
-        label: edge.label || (edge.conditionType === 'ai' ? 'AI' : edge.conditionType === 'logic' ? 'Logic' : ''),
+        label: edge.label || (edge.conditionType === 'ai' ? '🤖 AI' : edge.conditionType === 'logic' ? '⚡ Logic' : ''),
         type: 'smoothstep',
         animated: edge.conditionType === 'ai',
+        style: edge.conditionType
+          ? {
+              strokeWidth: 2,
+              stroke: edge.conditionType === 'ai' ? '#3b82f6' : '#8b5cf6'
+            }
+          : undefined,
         data: {
           conditionType: edge.conditionType,
           aiCondition: edge.aiCondition,
@@ -228,6 +239,74 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
     });
   }
 
+  const onNodeClick = useCallback((_event: React.MouseEvent, node: Node) => {
+    console.log('Node clicked:', node);
+    setSelectedNode(node);
+    setShowNodeConfig(true);
+  }, []);
+
+  const onEdgeClick = useCallback((_event: React.MouseEvent, edge: Edge) => {
+    console.log('Edge clicked:', edge);
+    setSelectedEdge(edge);
+    setShowEdgeConfig(true);
+  }, []);
+
+  function handleCloseNodeConfig() {
+    setShowNodeConfig(false);
+    setSelectedNode(null);
+  }
+
+  function handleCloseEdgeConfig() {
+    setShowEdgeConfig(false);
+    setSelectedEdge(null);
+  }
+
+  function handleUpdateNode(updatedNode: WorkflowNode) {
+    setNodes((nds) =>
+      nds.map((node) =>
+        node.id === selectedNode?.id
+          ? { ...node, data: updatedNode }
+          : node
+      )
+    );
+  }
+
+  function handleUpdateEdge(updatedEdge: WorkflowEdge) {
+    setEdges((eds) =>
+      eds.map((edge) =>
+        edge.id === selectedEdge?.id
+          ? {
+              ...edge,
+              label: updatedEdge.label || (updatedEdge.conditionType === 'ai' ? '🤖 AI' : updatedEdge.conditionType === 'logic' ? '⚡ Logic' : ''),
+              animated: updatedEdge.conditionType === 'ai',
+              style: updatedEdge.conditionType
+                ? {
+                    strokeWidth: 2,
+                    stroke: updatedEdge.conditionType === 'ai' ? '#3b82f6' : '#8b5cf6'
+                  }
+                : undefined,
+              data: {
+                conditionType: updatedEdge.conditionType,
+                aiCondition: updatedEdge.aiCondition,
+                logicCondition: updatedEdge.logicCondition,
+              },
+            }
+          : edge
+      )
+    );
+  }
+
+  function handleDeleteEdge() {
+    if (selectedEdge) {
+      setEdges((eds) => eds.filter((e) => e.id !== selectedEdge.id));
+      handleCloseEdgeConfig();
+      toast({
+        title: "Connection deleted",
+        description: "Edge removed from workflow",
+      });
+    }
+  }
+
   function handleExportWorkflow() {
     if (!workflow) return;
 
@@ -321,9 +400,15 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
             id: edge.id,
             source: edge.source,
             target: edge.target,
-            label: edge.label,
+            label: edge.label || (edge.data?.conditionType === 'ai' ? '🤖 AI' : edge.data?.conditionType === 'logic' ? '⚡ Logic' : ''),
             type: 'smoothstep',
             animated: edge.data?.conditionType === 'ai',
+            style: edge.data?.conditionType
+              ? {
+                  strokeWidth: 2,
+                  stroke: edge.data?.conditionType === 'ai' ? '#3b82f6' : '#8b5cf6'
+                }
+              : undefined,
             data: edge.data,
           }));
 
@@ -353,6 +438,21 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
         variant: "destructive",
       });
     }
+  }
+
+  function handleTestWorkflow() {
+    if (!workflow) return;
+
+    // Open Vapi Dashboard to test the workflow
+    // Workflows can only be tested through the Vapi Dashboard, not via API
+    const dashboardUrl = `https://dashboard.vapi.ai/workflows/${workflow.id}`;
+
+    window.open(dashboardUrl, '_blank');
+
+    toast({
+      title: "Opening Vapi Dashboard",
+      description: "Test your workflow in the Vapi Dashboard",
+    });
   }
 
   if (loading) {
@@ -404,7 +504,7 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
             <Download className="w-4 h-4 mr-2" />
             Export
           </Button>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleTestWorkflow}>
             <Play className="w-4 h-4 mr-2" />
             Test
           </Button>
@@ -423,6 +523,8 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onNodeClick={onNodeClick}
+          onEdgeClick={onEdgeClick}
           nodeTypes={nodeTypes}
           fitView
         >
@@ -459,10 +561,10 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
                   variant="outline"
                   size="sm"
                   className="w-full justify-start"
-                  onClick={() => handleAddNode('extractVariables')}
+                  onClick={() => handleAddNode('tool')}
                 >
                   <Plus className="w-4 h-4 mr-2" />
-                  Extract Variables
+                  Tool
                 </Button>
                 <Button
                   variant="outline"
@@ -472,24 +574,6 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
                 >
                   <Plus className="w-4 h-4 mr-2" />
                   Transfer
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start"
-                  onClick={() => handleAddNode('condition')}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Condition
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full justify-start"
-                  onClick={() => handleAddNode('tool')}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Tool
                 </Button>
                 <Button
                   variant="outline"
@@ -513,6 +597,34 @@ export function WorkflowCanvas({ workflowId, onBack }: WorkflowCanvasProps) {
             </Card>
           </Panel>
         </ReactFlow>
+
+        {/* Node Configuration Panel */}
+        {showNodeConfig && selectedNode && (
+          <NodeConfigPanel
+            node={selectedNode.data as WorkflowNode}
+            onClose={handleCloseNodeConfig}
+            onUpdate={handleUpdateNode}
+          />
+        )}
+
+        {/* Edge Configuration Dialog */}
+        {showEdgeConfig && selectedEdge && (
+          <EdgeConfigDialog
+            edge={{
+              id: selectedEdge.id,
+              source: selectedEdge.source,
+              target: selectedEdge.target,
+              label: selectedEdge.label as string | undefined,
+              conditionType: selectedEdge.data?.conditionType,
+              aiCondition: selectedEdge.data?.aiCondition,
+              logicCondition: selectedEdge.data?.logicCondition,
+            }}
+            open={showEdgeConfig}
+            onClose={handleCloseEdgeConfig}
+            onUpdate={handleUpdateEdge}
+            onDelete={handleDeleteEdge}
+          />
+        )}
       </div>
     </div>
   );

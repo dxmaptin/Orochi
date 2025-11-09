@@ -65,6 +65,7 @@ export function LiveAgentTester({ assistantId, assistantName, onClose }: LiveAge
   // Initialize Vapi Web SDK
   useEffect(() => {
     const publicKey = getVapiPublicKey();
+    console.log('🔑 Checking for public key:', publicKey ? `Found (${publicKey.substring(0, 10)}...)` : 'NOT FOUND');
 
     if (publicKey) {
       try {
@@ -121,11 +122,19 @@ export function LiveAgentTester({ assistantId, assistantName, onClose }: LiveAge
 
         vapi.on('error', (error: any) => {
           console.error('❌ Vapi error:', error);
-          setCallStatus(`Error: ${error.message || 'Unknown error'}`);
-          addMessage('system', `Error: ${error.message || 'Unknown error'}`);
+
+          let errorMessage = error.message || 'Unknown error';
+
+          // Check if it's a 401 authentication error
+          if (error.statusCode === 401 || errorMessage.includes('401') || errorMessage.includes('Unauthorized')) {
+            errorMessage = 'Invalid or expired public API key. Please update your Vapi public key in Settings.';
+          }
+
+          setCallStatus(`Error: ${errorMessage}`);
+          addMessage('system', `Error: ${errorMessage}`);
           toast({
             title: "Call error",
-            description: error.message || 'Unknown error',
+            description: errorMessage,
             variant: "destructive",
           });
         });
@@ -288,8 +297,17 @@ export function LiveAgentTester({ assistantId, assistantName, onClose }: LiveAge
       });
 
       vapi.on('error', (error: any) => {
-        setCallStatus(`Error: ${error.message || 'Unknown error'}`);
-        addMessage('system', `Error: ${error.message || 'Unknown error'}`);
+        console.error('❌ Vapi error:', error);
+
+        let errorMessage = error.message || 'Unknown error';
+
+        // Check if it's a 401 authentication error
+        if (error.statusCode === 401 || errorMessage.includes('401') || errorMessage.includes('Unauthorized')) {
+          errorMessage = 'Invalid or expired public API key. Please check your key and try again.';
+        }
+
+        setCallStatus(`Error: ${errorMessage}`);
+        addMessage('system', `Error: ${errorMessage}`);
       });
 
       toast({
